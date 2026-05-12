@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 function App() {
@@ -6,15 +6,24 @@ function App() {
   const [clima, setClima] = useState(null)
   const [erro, setErro] = useState(null)
   const [carregando, setCarregando] = useState(false)
+  const [cidadesSalvas, setCidadesSalvas] = useState([])
 
-  async function buscarClima(){
+  useEffect(() => {
+    carregarCidades()
+  }, [])
+
+  async function carregarCidades() {
+    const resposta = await fetch('/api/cidades')
+    const dados = await resposta.json()
+    setCidadesSalvas(dados)
+  }
+
+  async function buscarClima(nomeCidade) {
     setErro(null)
     setCarregando(true)
 
-    console.log(`/api/clima?cidade${cidade}`)
-
     try {
-      const resposta = await fetch(`/api/clima?cidade=${cidade}`)
+      const resposta = await fetch(`/api/clima?cidade=${nomeCidade}`)
 
       if (!resposta.ok) {
         throw new Error('Cidade não encontrada')
@@ -22,12 +31,27 @@ function App() {
       
       const dados = await resposta.json()
       setClima(dados)
+      setCidade(nomeCidade)
     } catch (e) {
       setErro(e.message)
       setClima(null)
     } finally {
       setCarregando(false)
     }
+  }
+
+  async function salvarCidade() {
+    await fetch('/api/cidades', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: cidade })
+    })
+    carregarCidades()
+  }
+
+  async function removerCidade(id) {
+    await fetch(`/api/cidades/${id}`, { method: 'DELETE' })
+    carregarCidades()
   }
 
   return (
@@ -40,7 +64,7 @@ function App() {
         value={cidade}
         onChange={(e) => setCidade(e.target.value)}
         />
-        <button onClick={buscarClima}>Buscar</button>
+        <button onClick={() => buscarClima(cidade)}>Buscar</button>
 
         {carregando && <p>Carregando...</p>}
         {erro && <p>Erro: {erro}</p>}
@@ -53,6 +77,19 @@ function App() {
             <p>Humidade: {clima.humidade}</p>
             <p>Descrição: {clima.descricao}</p>
             <p>Velocidade do vento: {clima.velocidadeVento}</p>
+            <button onClick={salvarCidade}>Salvar cidade</button> 
+          </div>
+        )}
+
+        {cidadesSalvas.length > 0 && (
+          <div>
+            <h2>Cidades salvas</h2>
+            {cidadesSalvas.map((c) => (
+              <div key={c.id}>
+                <button onClick={() => buscarClima(c.name)}>{c.name}</button>
+                <button onClick={() => removerCidade(c.id)}>Remover</button>
+              </div>
+            ))}
           </div>
         )}
     </div>
